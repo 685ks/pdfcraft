@@ -6855,3 +6855,24 @@ fn text_box_and_callout_fill_and_border_through_tools() {
         assert_eq!(session.get(saved).unwrap().comment_props(0, index).unwrap().fill, None);
     }
 }
+
+#[test]
+fn attachments_through_tools() {
+    let dir = workdir("attachments");
+    std::fs::write(dir.join("notes.txt"), b"remember the milk").unwrap();
+    let mut a = auto(&dir);
+    let doc = ok(&mut a, "doc_open", json!({ "path": "a.pdf" }))["doc"].as_u64().unwrap();
+    let listed = |a: &mut Automation| ok(a, "doc_info", json!({ "doc": doc }))["attachments"].clone();
+    assert_eq!(listed(&mut a), json!([]));
+    ok(&mut a, "attachment_add", json!({ "doc": doc, "path": "notes.txt", "description": "Shopping" }));
+    ok(&mut a, "attachment_add", json!({ "doc": doc, "path": "notes.txt", "name": "copy.txt" }));
+    ok(&mut a, "attachment_describe", json!({ "doc": doc, "name": "copy.txt", "description": "Backup" }));
+    let l = listed(&mut a);
+    assert_eq!(l[0]["name"], "copy.txt");
+    assert_eq!(l[0]["description"], "Backup");
+    assert_eq!(l[1]["name"], "notes.txt");
+    assert_eq!(l[1]["description"], "Shopping");
+    ok(&mut a, "attachment_delete", json!({ "doc": doc, "name": "copy.txt" }));
+    assert_eq!(listed(&mut a).as_array().unwrap().len(), 1);
+    assert!(matches!(err(&mut a, "attachment_delete", json!({ "doc": doc, "name": "copy.txt" })), ToolError::Failed(_) | ToolError::InvalidArgs(_)));
+}

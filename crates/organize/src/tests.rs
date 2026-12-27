@@ -2821,3 +2821,31 @@ fn rotate_repeated_indices_accumulate_from_the_current_page_value() {
         }
     }
 }
+
+#[test]
+fn document_attachments_add_describe_delete_and_survive_a_save() {
+    let mut doc = doc_a();
+    assert!(document_attachments(&doc).unwrap().is_empty());
+    let a = add_attachment(&mut doc, "C:\\data\\notes.txt", b"hello", Some("Meeting notes")).unwrap();
+    assert_eq!(a, "notes.txt");
+    // A taken name gets a free one; a non-ASCII name keeps its letters.
+    assert_eq!(add_attachment(&mut doc, "notes.txt", b"again", None).unwrap(), "notes (2).txt");
+    assert_eq!(add_attachment(&mut doc, "résumé.pdf", b"%PDF", None).unwrap(), "résumé.pdf");
+    assert!(add_attachment(&mut doc, "  ", b"x", None).is_err());
+    set_attachment_description(&mut doc, "notes (2).txt", "Second copy").unwrap();
+    set_attachment_description(&mut doc, "notes.txt", "").unwrap();
+    assert!(set_attachment_description(&mut doc, "missing.txt", "x").is_err());
+    let doc = full_roundtrip(&doc);
+    let list = document_attachments(&doc).unwrap();
+    let got: Vec<(&str, Option<&str>)> = list.iter().map(|e| (e.name.as_str(), e.description.as_deref())).collect();
+    assert_eq!(got, vec![("notes (2).txt", Some("Second copy")), ("notes.txt", None), ("résumé.pdf", None)]);
+    let mut doc = doc;
+    delete_attachment(&mut doc, "notes.txt").unwrap();
+    assert!(delete_attachment(&mut doc, "notes.txt").is_err());
+    delete_attachment(&mut doc, "notes (2).txt").unwrap();
+    delete_attachment(&mut doc, "résumé.pdf").unwrap();
+    let doc = full_roundtrip(&doc);
+    assert!(document_attachments(&doc).unwrap().is_empty());
+    // The rest of the catalog is untouched.
+    assert_eq!(crate::page_count(&doc).unwrap(), 3);
+}

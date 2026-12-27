@@ -302,6 +302,15 @@ pub fn tools() -> Vec<ToolDef> {
             json!({ "doc": doc(), "path": path("The bookmark to move"), "parent": path("New parent (omit for the top level)"), "position": { "type": "integer", "minimum": 1, "description": "1-based position among the new parent's children, counted after the bookmark is removed (default: last)." } }),
             &["doc", "path"],
         )),
+        t("attachment_add", "Attach a file", "Attach a file to the document (Attachments panel ▸ Add File). `name` defaults to the file's name; a name already in use gets \" (2)\". Optional `description`. Undoable.").with(schema(
+            json!({ "doc": doc(), "path": { "type": "string", "description": "The file to attach." }, "name": { "type": "string", "minLength": 1 }, "description": { "type": "string" } }),
+            &["doc", "path"],
+        )),
+        t("attachment_delete", "Delete an attachment", "Remove a document-level attachment by name (as doc_info lists it). Attachment comments are deleted with comment_delete. Undoable.")
+            .destructive()
+            .with(schema(json!({ "doc": doc(), "name": { "type": "string", "minLength": 1 } }), &["doc", "name"])),
+        t("attachment_describe", "Edit an attachment's description", "Set the description of a document-level attachment (empty removes it). Undoable.")
+            .with(schema(json!({ "doc": doc(), "name": { "type": "string", "minLength": 1 }, "description": { "type": "string" } }), &["doc", "name", "description"])),
         t("bookmark_set_page", "Set a bookmark's page", "Point a bookmark at another page. Undoable.")
             .with(schema(json!({ "doc": doc(), "path": path("The bookmark"), "page": { "type": "integer", "minimum": 1 } }), &["doc", "path", "page"])),
         t(

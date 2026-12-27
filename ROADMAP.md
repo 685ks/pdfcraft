@@ -2,6 +2,7 @@
 
 **Stage: alpha** · next: beta, ~25% (ready for real work 50% → 75%) and ~400–700 h away
 
+> **Last reviewed:** 2026-12-27 · **Last updated:** 2026-12-27 · **Change:** minor (M12: add, delete and describe document attachments; estimates unchanged)
 > **Last reviewed:** 2026-10-21 · **Last updated:** 2026-10-21 · **Change:** minor (fork: rebrand, house theme, control token cap, 3-OS CI, release workflow; estimates unchanged)
 > **Last reviewed:** 2026-10-18 · **Last updated:** 2026-10-18 · **Change:** minor (M5, PR #1971: bounded nested FDF export excludes source page/page-tree dictionaries; refreshed against upstream 4db6ac4a; estimates unchanged)
 > **Last reviewed:** 2026-10-15 · **Last updated:** 2026-10-15 · **Change:** minor (M7: the Edit text caret is as tall as the row it is on; estimates unchanged) · **Target:** Adobe Acrobat Pro (Acrobat DC, continuous track 26.002.21931, macOS)
@@ -172,6 +173,8 @@ Ranked; detail and the full milestone table in [docs/roadmap.md](docs/roadmap.md
 | 8 | 1.0 polish: performance, right-to-left, missing languages, keyboard-only (M14) | 55–95 |
 
 ## Progress log
+
+- **2026-12-27 (M12):** Document attachments can be added, deleted and described from the Attachments panel (Add file…, Delete attachment, Edit description) and through `attachment_add`, `attachment_delete` and `attachment_describe`; all three are undoable and survive a save. Estimates unchanged.
 
 - **2026-10-21 (fork):** Arthavan Projects' fork: no ArtCraft marks or links (the title-bar button, home screen and About link to github.com/685ks/pdfcraft and carry the fork note), bundle id `app.freedev.ainz.ks.PdfCraft`, the house theme from craft-tokens as the dark appearance, craft-fonts through craft-fonts-build, a 64-hex-digit control token with request lines capped after auth, CI on Linux, macOS and Windows, and releases through 685ks/craft-actions (`packaging/app.toml`). Started by the launcher (`ARTHAVAN_LAUNCHER=1`), updates are left to it. Estimates unchanged.
 

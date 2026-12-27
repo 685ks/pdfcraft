@@ -763,6 +763,8 @@ pub struct PdfCraftApp {
     control: Option<control::Control>,
     /// A bookmark being renamed in the Bookmarks panel: (path, text so far).
     pub bookmark_rename: Option<(Vec<usize>, String)>,
+    /// The document-level attachment whose description is being edited (its key, the text).
+    pub attachment_description: Option<(String, String)>,
     /// Number pages dialog settings (1-based pages).
     pub number_draft: NumberDraft,
     pub(crate) word_count_draft: word_count_ui::Draft,
@@ -1050,6 +1052,7 @@ impl PdfCraftApp {
             fonts_cjk: theme::CjkPreference::Default,
             control: None,
             bookmark_rename: None,
+            attachment_description: None,
             last_opened_url: None,
             pending_link: None,
             pending_full_screen: None,
@@ -1525,6 +1528,32 @@ impl PdfCraftApp {
     }
 
     /// Save an attachment to disk, or open a PDF attachment in a new tab.
+    /// Attachments panel ▸ Add File: pick a file and attach it to the active document.
+    pub fn add_document_attachment(&mut self) {
+        #[cfg(not(target_arch = "wasm32"))]
+        {
+            // Attached on a later frame, and only to the document it was started on.
+            let target = self.active_ids().map(|(_, id)| id);
+            let dialog = rfd::AsyncFileDialog::new().set_title(tl!("Attach a file"));
+            self.ask_one(pickers::Ask::File(dialog), target, move |app, p| {
+                let too_big = std::fs::metadata(&p).is_ok_and(|m| usize::try_from(m.len()).map_or(true, |n| n > pdfcraft_engine::MAX_ATTACHMENT));
+                if too_big {
+                    let mb = (pdfcraft_engine::MAX_ATTACHMENT >> 20).to_string();
+                    return app.notify_fmt("Attachments are limited to {n} MB", &[("n", &mb)]);
+                }
+                match std::fs::read(&p) {
+                    Ok(data) => {
+                        let name = p.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+                        app.apply_edit(pdfcraft_engine::Edit::AddAttachment { name, data: std::sync::Arc::new(data), description: None });
+                    }
+                    Err(e) => app.notify_fmt("Couldn't read {name}: {e}", &[("name", &p.display().to_string()), ("e", &e.to_string())]),
+                }
+            });
+        }
+        #[cfg(target_arch = "wasm32")]
+        self.notify_tr("Adding attachments on the web arrives with M3.10");
+    }
+
     pub fn attachment_action(&mut self, doc: DocId, index: usize, open: bool) {
         let Some(d) = self.session.get(doc) else { return };
         let Some(att) = d.info.attachments.get(index).cloned() else { return };
