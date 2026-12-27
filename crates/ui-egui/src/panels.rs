@@ -508,6 +508,9 @@ pub fn right_panel(app: &mut PdfCraftApp, ui: &mut egui::Ui) {
     let mut close = false;
     let mut toggle_layer: Option<(usize, bool)> = None;
     let mut attachment_action: Option<(usize, bool)> = None; // (index, open instead of save)
+    let mut add_attachment = false;
+    let mut desc_edit = app.attachment_description.clone();
+    let mut desc_done = false;
     let mut bm_action: Option<BmAction> = None;
     let mut bm_expand: Option<usize> = None;
     let mut panel_edit: Option<pdfcraft_engine::Edit> = None;
@@ -721,15 +724,28 @@ pub fn right_panel(app: &mut PdfCraftApp, ui: &mut egui::Ui) {
                     RightPanel::Search => crate::search_ui::panel(ui, &t, view, info.pages.len()),
                     RightPanel::Compare => compare_action = crate::compare_ui::panel(ui, &t, compare, id),
                     RightPanel::Attachments => {
+                        let can_edit = doc.allows_modification();
+                        if can_edit {
+                            ui.horizontal(|ui| {
+                                if ui.add(egui::Button::image_and_text(icons::image("file-plus", 16.0, t.icon), tl!("Add file…"))).clicked() {
+                                    add_attachment = true;
+                                }
+                            });
+                        }
                         if info.attachments.is_empty() {
                             empty(ui, &t, "paperclip", "This document has no attachments.");
                         }
                         for (ai, a) in info.attachments.iter().enumerate() {
+                            let key = match &a.source {
+                                pdfcraft_render::AttachmentSource::Document { key } if can_edit => Some(key.clone()),
+                                _ => None,
+                            };
                             egui::Frame::NONE.inner_margin(egui::Margin::symmetric(4, 6)).show(ui, |ui| {
                                 ui.horizontal(|ui| {
                                     ui.add(icons::image("paperclip", 16.0, t.icon));
                                     ui.vertical(|ui| {
-                                        ui.set_width(ui.available_width() - 70.0);
+                                        // Room for the row's buttons: save (and open), plus edit and delete.
+                                        ui.set_width(ui.available_width() - if key.is_some() { 130.0 } else { 70.0 });
                                         ui.add(egui::Label::new(egui::RichText::new(&a.name).font(theme::medium(13.0))).truncate());
                                         let mut meta = a.size.map(human_size).unwrap_or_default();
                                         if let pdfcraft_render::AttachmentSource::Annotation { page, .. } = a.source {
@@ -745,6 +761,14 @@ pub fn right_panel(app: &mut PdfCraftApp, ui: &mut egui::Ui) {
                                         ui.add(egui::Label::new(egui::RichText::new(meta).color(t.text_faint).small()).truncate());
                                     });
                                     ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                                        if let Some(key) = &key {
+                                            if icons::button(ui, "trash-2", 28.0, false, tl!("Delete attachment")).clicked() {
+                                                panel_edit = Some(pdfcraft_engine::Edit::DeleteAttachment { name: key.clone() });
+                                            }
+                                            if icons::button(ui, "pencil", 28.0, false, tl!("Edit description")).clicked() {
+                                                desc_edit = Some((key.clone(), a.description.clone().unwrap_or_default()));
+                                            }
+                                        }
                                         if icons::button(ui, "file-down", 28.0, false, tl!("Save attachment…")).clicked() {
                                             attachment_action = Some((ai, false));
                                         }
@@ -755,6 +779,21 @@ pub fn right_panel(app: &mut PdfCraftApp, ui: &mut egui::Ui) {
                                         }
                                     });
                                 });
+                                if let (Some(k), Some((editing, text))) = (&key, desc_edit.as_mut())
+                                    && k == editing
+                                {
+                                    let r = ui.add(egui::TextEdit::singleline(text).hint_text(tl!("Description")).desired_width(f32::INFINITY));
+                                    if !r.has_focus() && !r.lost_focus() {
+                                        r.request_focus();
+                                    }
+                                    if r.lost_focus() {
+                                        if ui.input(|i| i.key_pressed(egui::Key::Enter)) {
+                                            panel_edit =
+                                                Some(pdfcraft_engine::Edit::SetAttachmentDescription { name: k.clone(), description: text.clone() });
+                                        }
+                                        desc_done = true;
+                                    }
+                                }
                             });
                         }
                     }
@@ -812,6 +851,10 @@ pub fn right_panel(app: &mut PdfCraftApp, ui: &mut egui::Ui) {
     }
     if let Some((ai, open)) = attachment_action {
         app.attachment_action(id, ai, open);
+    }
+    app.attachment_description = if desc_done { None } else { desc_edit };
+    if add_attachment {
+        app.add_document_attachment();
     }
     if let Some((layer, visible)) = toggle_layer
         && app.session.set_layer_visible(id, layer, visible)

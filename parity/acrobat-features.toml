@@ -3349,11 +3349,11 @@ title = "Add file attachments"
 area = "D"
 tier = "P2"
 milestone = "M12"
-status = "planned"
+status = "shipped"
 commands = []
-tools = []
-evidence = []
-notes = ""
+tools = ["attachment_add"]
+evidence = ["crates/organize/src/tests.rs::document_attachments_add_describe_delete_and_survive_a_save", "crates/engine/src/tests.rs::attachment_edits_show_in_the_panel_undo_and_save", "crates/automation/tests/automation.rs::attachments_through_tools"]
+notes = "Attachments panel ▸ Add file… attaches a file to the document (/Names /EmbeddedFiles, Flate-compressed with /Params /Size); a name already in use gets \" (2)\". Undoable. Not yet: drag and drop onto the panel, adding several files at once, attaching on the web, and modification dates in /Params."
 
 [[feature]]
 id = "organize.attachments-delete"
@@ -3361,11 +3361,11 @@ title = "Delete attachments"
 area = "D"
 tier = "P2"
 milestone = "M12"
-status = "planned"
+status = "shipped"
 commands = []
-tools = []
-evidence = []
-notes = ""
+tools = ["attachment_delete"]
+evidence = ["crates/organize/src/tests.rs::document_attachments_add_describe_delete_and_survive_a_save", "crates/engine/src/tests.rs::attachment_edits_show_in_the_panel_undo_and_save", "crates/automation/tests/automation.rs::attachments_through_tools"]
+notes = "Attachments panel ▸ Delete attachment removes a document-level attachment (attachment comments are deleted as comments). Undoable; the file data leaves the PDF on the next full save."
 
 [[feature]]
 id = "organize.attachments-description"
@@ -3373,11 +3373,11 @@ title = "Edit attachment descriptions"
 area = "D"
 tier = "P2"
 milestone = "M12"
-status = "planned"
+status = "shipped"
 commands = []
-tools = []
-evidence = []
-notes = ""
+tools = ["attachment_describe"]
+evidence = ["crates/organize/src/tests.rs::document_attachments_add_describe_delete_and_survive_a_save", "crates/engine/src/tests.rs::attachment_edits_show_in_the_panel_undo_and_save", "crates/automation/tests/automation.rs::attachments_through_tools"]
+notes = "Attachments panel ▸ Edit description edits it in place (Enter keeps, Esc cancels; empty removes /Desc). Undoable. Document-level attachments only; attachment comments keep their text in the comment."
 
 [[feature]]
 id = "organize.associated-files"

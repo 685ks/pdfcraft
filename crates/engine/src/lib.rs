@@ -43,7 +43,7 @@ pub use signature_image::{ImageSignaturePreview, SignatureImage};
 pub use signature_scan::{PhotoRect, ScanError, SignaturePhoto, Turn};
 pub use text_preview::TextEditPreview;
 
-pub use pdfcraft_organize::{BoxSpec, FieldConflicts, PageBox, SplitBy, Transition, TransitionSpec, split_ranges};
+pub use pdfcraft_organize::{BoxSpec, FieldConflicts, MAX_ATTACHMENT, PageBox, SplitBy, Transition, TransitionSpec, split_ranges};
 
 /// One file produced by a split: (1-based first page, last page, PDF bytes).
 pub use pdfcraft_organize::LabelStyle;
@@ -1346,6 +1346,21 @@ pub enum Edit {
         path: Vec<usize>,
         page: usize,
     },
+    /// Attach a file to the document (`/Names /EmbeddedFiles`); a taken name gets " (2)".
+    AddAttachment {
+        name: String,
+        data: std::sync::Arc<Vec<u8>>,
+        description: Option<String>,
+    },
+    /// Remove the document-level attachment with this name.
+    DeleteAttachment {
+        name: String,
+    },
+    /// Set (empty: remove) a document-level attachment's description.
+    SetAttachmentDescription {
+        name: String,
+        description: String,
+    },
     /// Bookmarks for the tagged headings (H, H1–H6), nested by level under a new first
     /// "Untitled" bookmark (New Bookmarks from Structure).
     BookmarksFromStructure,
@@ -1970,6 +1985,9 @@ impl Edit {
             Edit::DeleteBookmark { .. } => Label::of("Delete bookmark"),
             Edit::MoveBookmark { .. } => Label::of("Move bookmark"),
             Edit::SetBookmarkPage { .. } => Label::of("Set bookmark destination"),
+            Edit::AddAttachment { name, .. } => Label::with("Attach {name}", name.as_str()),
+            Edit::DeleteAttachment { name } => Label::with("Delete attachment {name}", name.as_str()),
+            Edit::SetAttachmentDescription { .. } => Label::of("Change attachment description"),
             Edit::BookmarksFromStructure => Label::of("New bookmarks from structure"),
             Edit::NumberPages { .. } => Label::of("Number pages"),
             // What was measured is part of the wording too, for the same reason.
@@ -2180,7 +2198,11 @@ fn check_permission(edit: &Edit, p: &pdfcraft_cos::Permissions) -> Result<(), Ed
                 Err(EditError::NotPermitted("changing security"))
             }
         }
+        // "Modify the contents of the document" (Table 22): Acrobat lists attachments under it.
         Edit::SetInfo { .. }
+        | Edit::AddAttachment { .. }
+        | Edit::DeleteAttachment { .. }
+        | Edit::SetAttachmentDescription { .. }
         | Edit::AddHeaderFooter { .. }
         | Edit::AddWatermark { .. }
         | Edit::AddBackground { .. }
@@ -2364,6 +2386,11 @@ fn run_edit(doc: &mut pdfcraft_cos::Document, edit: &Edit, cx: &mut EditCtx) -> 
             pdfcraft_organize::move_bookmark(doc, from, to_parent, *index)?;
         }
         Edit::SetBookmarkPage { path, page } => pdfcraft_organize::set_bookmark_page(doc, path, *page)?,
+        Edit::AddAttachment { name, data, description } => {
+            pdfcraft_organize::add_attachment(doc, name, data, description.as_deref())?;
+        }
+        Edit::DeleteAttachment { name } => pdfcraft_organize::delete_attachment(doc, name)?,
+        Edit::SetAttachmentDescription { name, description } => pdfcraft_organize::set_attachment_description(doc, name, description)?,
         Edit::BookmarksFromStructure => {
             let entries: Vec<_> = pdfcraft_a11y::headings(doc)
                 .into_iter()

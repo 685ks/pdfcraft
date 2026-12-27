@@ -6106,3 +6106,30 @@ fn undo_never_makes_an_unsaved_document_clean() {
     s.undo(new).unwrap();
     assert!(!s.get(new).unwrap().dirty, "once saved, undo back to the saved state is clean");
 }
+
+#[test]
+fn attachment_edits_show_in_the_panel_undo_and_save() {
+    let (mut s, id) = session_with(1);
+    let list = |s: &Session| -> Vec<(String, Option<String>)> {
+        s.get(id).unwrap().info.attachments.iter().map(|a| (a.name.clone(), a.description.clone())).collect()
+    };
+    let data = Arc::new(b"col1,col2\n1,2\n".to_vec());
+    s.apply(id, Edit::AddAttachment { name: "data.csv".into(), data: data.clone(), description: Some("Raw numbers".into()) }).unwrap();
+    s.apply(id, Edit::AddAttachment { name: "data.csv".into(), data: data.clone(), description: None }).unwrap();
+    assert_eq!(list(&s), [("data (2).csv".to_string(), None), ("data.csv".to_string(), Some("Raw numbers".to_string()))]);
+    // The inspector reads the file back byte for byte.
+    let d = s.get(id).unwrap();
+    let att = d.info.attachments.iter().find(|a| a.name == "data.csv").unwrap().clone();
+    assert_eq!(pdfcraft_render::attachment_data(&d.bytes, None, &att).unwrap(), *data);
+    s.apply(id, Edit::SetAttachmentDescription { name: "data (2).csv".into(), description: "Copy".into() }).unwrap();
+    s.apply(id, Edit::DeleteAttachment { name: "data.csv".into() }).unwrap();
+    assert_eq!(list(&s), [("data (2).csv".to_string(), Some("Copy".to_string()))]);
+    assert!(s.apply(id, Edit::DeleteAttachment { name: "nope.txt".into() }).is_err());
+    s.undo(id).unwrap();
+    assert_eq!(list(&s).len(), 2);
+
+    let saved = s.save_bytes(id).unwrap();
+    let mut again = Session::new();
+    let id2 = again.open("again.pdf", None, saved, None).unwrap();
+    assert_eq!(again.get(id2).unwrap().info.attachments.len(), 2);
+}

@@ -355,6 +355,26 @@ impl Automation {
                 let index = a.opt_int("position")?.map_or(usize::MAX, |p| (p.max(1) - 1) as usize);
                 self.apply(&a, Edit::MoveBookmark { from, to_parent, index })?
             }
+            "attachment_add" => {
+                let path = self.resolve(a.str("path")?, false)?;
+                let len = std::fs::metadata(&path).map_err(|e| failed(format!("{}: {e}", path.display())))?.len();
+                if usize::try_from(len).map_or(true, |n| n > pdfcraft_organize::MAX_ATTACHMENT) {
+                    return Err(ToolError::InvalidArgs(format!("attachments are limited to {} MB", pdfcraft_organize::MAX_ATTACHMENT >> 20)));
+                }
+                let data = std::fs::read(&path).map_err(|e| failed(format!("{}: {e}", path.display())))?;
+                let file = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+                let name = a.opt_str("name")?.map_or(file, str::to_string);
+                let description = a.opt_str("description")?.map(str::to_string);
+                self.apply(&a, Edit::AddAttachment { name, data: Arc::new(data), description })?
+            }
+            "attachment_delete" => {
+                let name = a.str("name")?.to_string();
+                self.apply(&a, Edit::DeleteAttachment { name })?
+            }
+            "attachment_describe" => {
+                let (name, description) = (a.str("name")?.to_string(), a.str("description")?.to_string());
+                self.apply(&a, Edit::SetAttachmentDescription { name, description })?
+            }
             "bookmark_set_page" => {
                 let (path, page) = (a.path("path")?, self.page(&a)?);
                 self.apply(&a, Edit::SetBookmarkPage { path, page })?
