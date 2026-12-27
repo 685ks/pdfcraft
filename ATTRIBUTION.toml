@@ -2427,7 +2427,7 @@ sha256 = "f426bec371f484646d002717e2c555a95cd5145e635d83a48bbef83f3abf18ca"
 
 [[bundled]]
 crate = "hayro-cmap"
-version = "0.1.0"
+version = "0.1.2"
 path = "assets/cmaps.brotli"
 title = "Adobe CMap resources (predefined CJK CMaps)"
 author = "Adobe"
